@@ -1,7 +1,7 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -388,6 +388,21 @@ describe('skillpackager', () => {
       toMarkdown(second).match(/## Package Plan[\s\S]*/)?.[0],
       '## Package Plan\n\n- SKILL.md\n- docs/README.md\n- fixtures/case.txt\n'
     );
+  });
+
+  it('does not traverse directory symlinks while retaining nested directories', async () => {
+    const skillDir = await createPackageCandidate();
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'skillpackager-outside-'));
+    temporaryDirectories.push(outside);
+    await mkdir(path.join(skillDir, 'nested'), { recursive: true });
+    await writeFile(path.join(skillDir, 'nested', 'inside.txt'), 'inside\n');
+    await writeFile(path.join(outside, 'external.txt'), 'outside\n');
+    await symlink(outside, path.join(skillDir, 'linked-outside'), 'dir');
+
+    const report = await inspectSkill(skillDir);
+    assert.ok(report.manifest.files.includes('nested/inside.txt'));
+    assert.ok(!report.manifest.files.some((file) => file.includes('external.txt')));
+    assert.ok(!report.manifest.files.some((file) => file.startsWith('linked-outside/')));
   });
 
   it('fails an incomplete skill fixture with actionable ids', async () => {
