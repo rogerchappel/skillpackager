@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const REQUIRED_SECTIONS = [
@@ -337,8 +337,8 @@ async function listFiles(root, prefix = '') {
   for (const entry of entries) {
     if (EXCLUDED_DIRECTORIES.has(entry)) continue;
     const relative = path.join(prefix, entry);
-    const info = await stat(path.join(root, relative));
-    if (info.isDirectory()) {
+    const info = await lstat(path.join(root, relative));
+    if (info.isDirectory() && !info.isSymbolicLink()) {
       files.push(...await listFiles(root, relative));
     } else {
       files.push(relative.replaceAll(path.sep, '/'));
